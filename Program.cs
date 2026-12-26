@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using ChicksNDrip.Data;
+using ChicksNDrip.Models;
 using ChicksNDrip.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
@@ -152,6 +153,7 @@ if (string.IsNullOrWhiteSpace(uploadDir))
     var webRoot = builder.Environment.WebRootPath ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
     uploadDir = Path.Combine(webRoot, "uploads", "products");
 }
+uploadDir = Path.GetFullPath(uploadDir.Trim(), builder.Environment.ContentRootPath);
 Directory.CreateDirectory(uploadDir);
 
 builder.Services.AddScoped<SettingsService>();
@@ -162,7 +164,8 @@ builder.Services.AddSingleton<PushService>();
 builder.Services.AddSingleton(sp =>
 {
     var webRoot = builder.Environment.WebRootPath ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
-    return new PaymentFiles(Path.Combine(webRoot, "uploads", "payments"));
+    var paymentsDir = Path.GetFullPath(Path.Combine(webRoot, "uploads", "payments"), builder.Environment.ContentRootPath);
+    return new PaymentFiles(paymentsDir);
 });
 builder.Services.AddSingleton<IImageStore>(sp =>
 {
@@ -224,13 +227,12 @@ app.MapGet("/error", () => Results.Content(
     "<body style=\"font-family:Inter,Arial,sans-serif;background:#FFFBEA;padding:40px;text-align:center\"><h1>Something went wrong</h1>" +
     "<p>Please go back and try again.</p><p><a href=\"/\">Back to home</a></p></body></html>", "text/html", System.Text.Encoding.UTF8)).AllowAnonymous();
 
-// Opsyonal: i-uncomment lang kung may Todo model ka na at gagamitin ang /todos endpoint.
-// app.MapGet("/todos", async (Supabase.Client supabase) =>
-// {
-//     await supabase.InitializeAsync();
-//     var response = await supabase.From<Todo>().Get();
-//     return response.Models;
-// });
+app.MapGet("/todos", async (Supabase.Client supabase) =>
+{
+    await supabase.InitializeAsync();
+    var response = await supabase.From<Todo>().Get();
+    return Results.Ok(response.Models);
+});
 
 app.MapControllerRoute(name: "default", pattern: "{controller=Account}/{action=Index}/{id?}");
 
