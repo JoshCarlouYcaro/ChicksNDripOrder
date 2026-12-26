@@ -1,0 +1,149 @@
+@model ReportData
+@{
+    ViewData["Title"] = "Sales reports";
+    string Money(decimal v) { return "\u20B1" + v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture); }
+    var key = Model.Range.Key;
+    string Act(string k) { return key == k ? "active" : ""; }
+}
+
+<div class="chips">
+    <a class="chip @Act("today")" href="/Admin/Reports?range=today">Today</a>
+    <a class="chip @Act("yesterday")" href="/Admin/Reports?range=yesterday">Yesterday</a>
+    <a class="chip @Act("week")" href="/Admin/Reports?range=week">This week</a>
+    <a class="chip @Act("lastweek")" href="/Admin/Reports?range=lastweek">Last week</a>
+    <a class="chip @Act("month")" href="/Admin/Reports?range=month">This month</a>
+    <a class="chip @Act("lastmonth")" href="/Admin/Reports?range=lastmonth">Last month</a>
+    <a class="chip @Act("year")" href="/Admin/Reports?range=year">This year</a>
+    <a class="chip @Act("all")" href="/Admin/Reports?range=all">All time</a>
+    <a class="chip @Act("custom")" href="#" id="customRangeToggle">Custom</a>
+</div>
+<form method="get" action="/Admin/Reports" class="filters" id="customRange" hidden="@(key != "custom")">
+    <input type="hidden" name="range" value="custom" />
+    <div class="field"><label>From</label><input type="date" name="fromDate" value="@ViewBag.FromDate" /></div>
+    <div class="field"><label>To</label><input type="date" name="toDate" value="@ViewBag.ToDate" /></div>
+    <button class="btn" type="submit">Show</button>
+</form>
+
+<div class="hero-total mb">
+    <div class="kpi-label" style="color:var(--ink)">Overall total sales (all time)</div>
+    <div class="big">@Money(Model.Overall.Sales)</div>
+    <div class="hero-meta">
+        <div><span class="small">Orders</span><b>@Model.Overall.Orders</b></div>
+        <div><span class="small">Profit</span><b>@Money(Model.Overall.Profit)</b></div>
+        <div><span class="small">Collected</span><b>@Money(Model.Overall.Collected)</b></div>
+    </div>
+</div>
+
+<div class="section-title">@Model.Range.Label</div>
+<div class="kpi-grid cols-3">
+    <div class="kpi"><div class="kpi-label">Sales (food only)</div><div class="kpi-value">@Money(Model.Period.Sales)</div></div>
+    <div class="kpi @(Model.Period.Profit >= 0 ? "profit-pos" : "profit-neg")"><div class="kpi-label">Net profit</div><div class="kpi-value">@Money(Model.Period.Profit)</div></div>
+    <div class="kpi"><div class="kpi-label">Orders</div><div class="kpi-value">@Model.Period.Orders</div></div>
+    <div class="kpi"><div class="kpi-label">COGS + expenses</div><div class="kpi-value">@Money(Model.Period.CogsPlusExpenses)</div><div class="kpi-sub">COGS @Money(Model.Period.Cogs) / Expenses @Money(Model.Period.Expenses)</div></div>
+    <div class="kpi"><div class="kpi-label">Delivery fees</div><div class="kpi-value">@Money(Model.Period.Delivery)</div><div class="kpi-sub">Separate from sales and profit</div></div>
+    <div class="kpi"><div class="kpi-label">Total collected</div><div class="kpi-value">@Money(Model.Period.Collected)</div></div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Sales by @(Model.ByMonth ? "month" : "day")</h2></div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty">No sales or expenses in this period.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>@(Model.ByMonth ? "Month" : "Day")</th><th class="num">Orders</th><th class="num">Sales</th><th class="num">Delivery</th><th class="num">COGS</th><th class="num">Expenses</th><th class="num">Profit</th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr>
+                        <td><strong>@r.Label</strong></td>
+                        <td class="num">@r.Orders</td>
+                        <td class="num">@Money(r.Sales)</td>
+                        <td class="num">@Money(r.Delivery)</td>
+                        <td class="num">@Money(r.Cogs)</td>
+                        <td class="num">@Money(r.Expenses)</td>
+                        <td class="num price @(r.Profit >= 0 ? "pos-text" : "neg-text")">@Money(r.Profit)</td>
+                    </tr>
+                }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>Total</td>
+                        <td class="num">@Model.Period.Orders</td>
+                        <td class="num">@Money(Model.Period.Sales)</td>
+                        <td class="num">@Money(Model.Period.Delivery)</td>
+                        <td class="num">@Money(Model.Period.Cogs)</td>
+                        <td class="num">@Money(Model.Period.Expenses)</td>
+                        <td class="num">@Money(Model.Period.Profit)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Collected by payment method</h2><span class="section-note">Includes delivery fees</span></div>
+    <div class="card-body">
+        <div class="kpi-grid cols-3" style="margin-bottom:0">
+            <div class="kpi"><div class="kpi-label">Cash</div><div class="kpi-value">@Money(Model.Pay.Cash)</div></div>
+            <div class="kpi"><div class="kpi-label">GCash</div><div class="kpi-value">@Money(Model.Pay.GCash)</div></div>
+            <div class="kpi"><div class="kpi-label">Online banks</div><div class="kpi-value">@Money(Model.Pay.Banks)</div></div>
+        </div>
+        @if (Model.Pay.BankList.Count > 0)
+        {
+            <div class="table-wrap mt">
+                <table class="tbl">
+                    <thead><tr><th>Bank</th><th class="num">Collected</th></tr></thead>
+                    <tbody>
+                    @foreach (var b in Model.Pay.BankList)
+                    {
+                        <tr><td>@b.Key</td><td class="num price">@Money(b.Value)</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Top 10 best sellers</h2></div>
+    @if (Model.Best.Count == 0)
+    {
+        <div class="empty">No items sold in this period.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>#</th><th>Product</th><th class="num">Qty sold</th><th class="num">Sales</th></tr></thead>
+                <tbody>
+                @{ var rank = 0; }
+                @foreach (var b in Model.Best)
+                {
+                    rank++;
+                    <tr><td>@rank</td><td>@b.Name</td><td class="num">@b.Quantity</td><td class="num price">@Money(b.Revenue)</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Online orders in this period</h2></div>
+    <div class="card-body">
+        <div class="kpi-grid cols-5" style="margin-bottom:12px">
+            <div class="kpi"><div class="kpi-label">Waiting</div><div class="kpi-value">@Model.Online.Waiting</div></div>
+            <div class="kpi"><div class="kpi-label">Preparing</div><div class="kpi-value">@Model.Online.Preparing</div></div>
+            <div class="kpi"><div class="kpi-label">On the way</div><div class="kpi-value">@Model.Online.OnTheWay</div></div>
+            <div class="kpi"><div class="kpi-label">Delivered</div><div class="kpi-value">@Model.Online.Delivered</div></div>
+            <div class="kpi"><div class="kpi-label">Cancelled</div><div class="kpi-value">@Model.Online.Cancelled</div></div>
+        </div>
+        <div class="muted">Online sales (delivered, food only): <strong>@Money(Model.Online.OnlineSales)</strong></div>
+    </div>
+</div>

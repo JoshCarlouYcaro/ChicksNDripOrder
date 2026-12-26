@@ -1,0 +1,81 @@
+@model List<PaymentAccount>
+@{
+    ViewData["Title"] = "Payments";
+}
+@section Actions {
+    <button type="button" class="btn" data-modal-open="payModal" data-title="Add payment account"><span class="material-symbols-outlined">add</span><span class="btn-label">Add account</span></button>
+}
+
+<div class="alert alert-info"><span class="material-symbols-outlined">info</span><div>Active accounts are shown to online customers at checkout, together with the QR code. Customers must upload a screenshot of their payment receipt. You can open it from the Dashboard, Sales records and the POS Online orders tab.</div></div>
+
+<div class="card">
+    <div class="card-head"><h2>GCash and online banks</h2></div>
+    @if (Model.Count == 0)
+    {
+        <div class="empty">No payment accounts yet. Online customers can only choose Cash until you add one.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Type</th><th>Name</th><th>Account name</th><th>Number</th><th>QR code</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var a in Model)
+                {
+                    <tr>
+                        <td><span class="badge @(a.Kind == "GCash" ? "badge-online" : "")">@a.Kind</span></td>
+                        <td><strong>@a.Label</strong></td>
+                        <td>@a.AccountName</td>
+                        <td class="nowrap">@a.AccountNumber</td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(a.QrPath))
+                            {
+                                <a href="@a.QrPath" target="_blank" rel="noopener"><img class="qr-thumb" src="@a.QrPath" alt="QR code" /></a>
+                            }
+                            else
+                            {
+                                <span class="muted small">No QR</span>
+                            }
+                        </td>
+                        <td>
+                            @if (a.IsActive) { <span class="badge badge-ok">Shown</span> } else { <span class="badge">Hidden</span> }
+                        </td>
+                        <td class="row-cell-actions">
+                            <div class="row-actions">
+                                <form method="post" asp-action="TogglePaymentAccount" asp-controller="Admin">
+                                    <input type="hidden" name="id" value="@a.PaymentAccountID" />
+                                    <button type="submit" class="btn btn-secondary btn-sm">@(a.IsActive ? "Hide" : "Show")</button>
+                                </form>
+                                <button type="button" class="btn btn-secondary btn-sm" data-modal-open="payModal" data-title="Edit payment account" data-f-id="@a.PaymentAccountID" data-f-kind="@a.Kind" data-f-label="@a.Label" data-f-accountname="@a.AccountName" data-f-accountnumber="@a.AccountNumber" data-f-isactive="@(a.IsActive ? "true" : "false")">Edit</button>
+                                <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="paymentaccount" data-id="@a.PaymentAccountID" data-name="@(a.Label + " " + a.AccountNumber)" data-note="Old orders keep their payment details and receipts.">Remove</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="modal-backdrop" id="payModal" hidden>
+    <form class="modal" method="post" asp-action="SavePaymentAccount" asp-controller="Admin" enctype="multipart/form-data">
+        <div class="modal-head"><div class="modal-title">Add payment account</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="id" value="0" />
+            <div class="field">
+                <label>Type</label>
+                <select name="kind"><option value="GCash">GCash</option><option value="Online Bank">Online bank</option></select>
+            </div>
+            <div class="field"><label>Name shown to customers</label><input type="text" name="label" maxlength="60" placeholder="GCash, BDO, BPI, UnionBank..." /><span class="hint">Leave empty for GCash. Required for a bank.</span></div>
+            <div class="field"><label>Account name</label><input type="text" name="accountName" maxlength="80" placeholder="Juan Dela Cruz" /></div>
+            <div class="field"><label>Account or mobile number</label><input type="text" name="accountNumber" maxlength="60" required /></div>
+            <div class="field"><label>QR code image (optional)</label><input type="file" name="qr" accept="image/png,image/jpeg,image/webp" /><span class="hint">JPG, PNG or WEBP, up to 5 MB. Choosing a new image replaces the old one.</span></div>
+            <label class="check"><input type="checkbox" name="removeQr" value="true" />Remove the current QR image</label>
+            <div class="switch-row">
+                <label class="check"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" />Show to customers</label>
+            </div>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Save account</button></div>
+    </form>
+</div>

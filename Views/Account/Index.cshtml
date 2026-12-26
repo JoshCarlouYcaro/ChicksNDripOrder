@@ -1,0 +1,35 @@
+@{
+    ViewData["Title"] = "Welcome";
+    ViewData["BodyClass"] = "login-page";
+}
+<img class="login-logo" src="~/images/logo.png" alt="Chicks N' Drip" />
+<div class="login-stack">
+    <a class="guest-card" href="/Order">
+        <span class="material-symbols-outlined">delivery_dining</span>
+        <div>
+            <b>Continue as guest</b>
+            <span class="sub">Order online for delivery. No account needed.</span>
+        </div>
+    </a>
+
+    <div class="login-card">
+        <h2>Staff sign in</h2>
+        @if (ViewBag.Error != null)
+        {
+            <div class="alert alert-danger"><span class="material-symbols-outlined">error</span><div>@ViewBag.Error</div></div>
+        }
+        <form method="post" asp-action="Index" asp-controller="Account" autocomplete="on">
+            <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+            <div class="field">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" value="@ViewBag.Username" autocomplete="username" autocapitalize="none" required />
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" autocomplete="current-password" required />
+            </div>
+            <label class="check" style="margin-bottom:14px"><input type="checkbox" name="keep" value="true" checked /><input type="hidden" name="keep" value="false" />Keep me signed in on this device</label>
+            <button type="submit" class="btn btn-block btn-lg">Sign in</button>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,113 @@
+@model List<Category>
+@{
+    ViewData["Title"] = "Categories";
+    var counts = (Dictionary<int, int>)ViewBag.Counts;
+}
+@section Actions {
+    <button type="button" class="btn" data-modal-open="catModal" data-title="Add category"><span class="material-symbols-outlined">add</span><span class="btn-label">Add category</span></button>
+}
+
+<div class="alert alert-info"><span class="material-symbols-outlined">info</span><div>Active categories become the tabs on the POS and the customer screen. Sub-categories become section headers under their category.</div></div>
+
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty">No categories yet. Add your first category, for example "Regular Chicken".</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Order</th><th>Category</th><th>Products</th><th>Sub-categories</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var c in Model)
+                {
+                    var n = counts.ContainsKey(c.CategoryID) ? counts[c.CategoryID] : 0;
+                    <tr>
+                        <td>@c.DisplayOrder</td>
+                        <td><strong>@c.CategoryName</strong> @if (c.IsTest) { <span class="badge badge-test">TEST</span> }</td>
+                        <td>@n</td>
+                        <td>@if (c.SubCategories.Count == 0) { <span class="muted">None</span> } else { @string.Join(", ", c.SubCategories.OrderBy(s => s.DisplayOrder).ThenBy(s => s.Name).Select(s => s.Name)) }</td>
+                        <td>@if (c.IsActive) { <span class="badge badge-ok">Active</span> } else { <span class="badge badge-muted">Hidden</span> }</td>
+                        <td class="row-cell-actions">
+                            <div class="row-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" data-subs="@c.CategoryID" data-name="@c.CategoryName"><span class="material-symbols-outlined" style="font-size:18px">account_tree</span> Add / Manage Sub-categories</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-modal-open="catModal" data-title="Edit category" data-f-id="@c.CategoryID" data-f-name="@c.CategoryName" data-f-displayorder="@c.DisplayOrder" data-f-isactive="@(c.IsActive ? "true" : "false")" data-f-istest="@(c.IsTest ? "true" : "false")">Edit</button>
+                                <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="category" data-id="@c.CategoryID" data-name="@c.CategoryName" data-note="A category can only be removed when it has no products. Its sub-categories are removed with it.">Remove</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="modal-backdrop" id="catModal" hidden>
+    <form class="modal" method="post" asp-action="SaveCategory" asp-controller="Admin">
+        <div class="modal-head"><div class="modal-title">Add category</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="id" value="0" />
+            <div class="field"><label>Category name</label><input type="text" name="name" maxlength="80" required /></div>
+            <div class="field"><label>Display order</label><input type="number" name="displayOrder" value="0" min="0" max="9999" /><span class="hint">Lower numbers appear first.</span></div>
+            <div class="switch-row">
+                <label class="check"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" />Active (show on POS and online)</label>
+                <label class="check"><input type="checkbox" name="isTest" value="true" /><input type="hidden" name="isTest" value="false" />Test item</label>
+            </div>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Save category</button></div>
+    </form>
+</div>
+
+<div class="modal-backdrop" id="subsModal" hidden>
+    <div class="modal modal-wide">
+        <div class="modal-head"><div class="modal-title" id="subsTitle">Sub-categories</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body" id="subsBody"></div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Close</button></div>
+    </div>
+</div>
+
+@foreach (var c in Model)
+{
+    <div id="subs-@c.CategoryID" hidden>
+        <p class="muted" style="margin-top:0">Example: under "Regular Chicken" add "Premium Chicks Solo" and "Premium Chicks Box". They appear as section headers on the POS and customer screen.</p>
+        @if (c.SubCategories.Count > 0)
+        {
+            <div class="table-wrap">
+                <table class="tbl">
+                    <thead><tr><th>Name</th><th>Order</th><th>Active</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var s in c.SubCategories.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Name))
+                    {
+                        <tr>
+                            <td colspan="4" style="padding:0">
+                                <form method="post" asp-action="SaveSubCategory" asp-controller="Admin" class="filters" style="margin:6px 0">
+                                    <input type="hidden" name="id" value="@s.SubCategoryID" />
+                                    <input type="hidden" name="categoryId" value="@c.CategoryID" />
+                                    <input type="hidden" name="returnUrl" value="/Admin/Categories" />
+                                    <div class="field" style="flex:1;min-width:160px"><input type="text" name="name" value="@s.Name" maxlength="80" required aria-label="Name" /></div>
+                                    <div class="field" style="width:90px"><input type="number" name="displayOrder" value="@s.DisplayOrder" min="0" max="9999" aria-label="Order" /></div>
+                                    <label class="check"><input type="checkbox" name="isActive" value="true" checked="@s.IsActive" /><input type="hidden" name="isActive" value="false" />Active</label>
+                                    <button class="btn btn-sm" type="submit">Save</button>
+                                    <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="subcategory" data-id="@s.SubCategoryID" data-name="@s.Name" data-note="Products in this sub-category lose the label and show directly under the category.">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <h3 style="font-size:15px;margin:14px 0 8px">Add a sub-category</h3>
+        <form method="post" asp-action="SaveSubCategory" asp-controller="Admin" class="filters">
+            <input type="hidden" name="id" value="0" />
+            <input type="hidden" name="categoryId" value="@c.CategoryID" />
+            <input type="hidden" name="returnUrl" value="/Admin/Categories" />
+            <div class="field" style="flex:1;min-width:180px"><label>Name</label><input type="text" name="name" maxlength="80" required placeholder="e.g. Premium Chicks Solo" /></div>
+            <div class="field" style="width:100px"><label>Order</label><input type="number" name="displayOrder" value="0" min="0" max="9999" /></div>
+            <label class="check"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" />Active</label>
+            <button class="btn" type="submit">Add</button>
+        </form>
+    </div>
+}

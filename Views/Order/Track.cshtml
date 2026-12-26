@@ -1,0 +1,71 @@
+@model Order
+@{
+    ViewData["Title"] = "Track order " + Model.OrderNumber;
+    string Money(decimal v) { return "\u20B1" + v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture); }
+    var token = Model.PublicToken;
+    string payText;
+    if (Model.PaymentMethod == "Cash")
+    {
+        payText = "Cash on delivery. You pay the rider " + Money(Model.CashTendered)
+            + (Model.ChangeAmount > 0 ? ", the rider brings change of " + Money(Model.ChangeAmount) : " (exact amount)") + ".";
+    }
+    else
+    {
+        payText = Model.PaymentMethod + (string.IsNullOrEmpty(Model.BankName) ? "" : " - " + Model.BankName) + " - " + Money(Model.TotalAmount);
+        if (!string.IsNullOrEmpty(Model.PaymentReference)) payText += " - Ref: " + Model.PaymentReference;
+    }
+}
+<header class="cust-header">
+    <img src="~/images/logo.png" alt="Chicks N' Drip" />
+    <div><div class="t1">Chicks N' Drip</div><div class="t2">Order tracking</div></div>
+</header>
+
+<main class="track-wrap" id="trackApp" data-token="@token" data-status="@Model.Status" data-fulfillment="@Model.FulfillmentStatus">
+    <div class="order-id-card">
+        <div class="lbl">Your order ID</div>
+        <div class="no">@Model.OrderNumber</div>
+    </div>
+
+    <div class="final-note" id="finalNote" hidden></div>
+
+    <div class="track-steps" id="trackSteps">
+        <div class="track-step" data-step="Waiting"><span class="material-symbols-outlined">hourglass_top</span><div class="nm">Waiting for order</div></div>
+        <div class="track-step" data-step="Preparing"><span class="material-symbols-outlined">skillet</span><div class="nm">Preparing</div></div>
+        <div class="track-step" data-step="OnTheWay"><span class="material-symbols-outlined">delivery_dining</span><div class="nm">On the way</div></div>
+    </div>
+    <div class="track-msg" id="trackMsg"></div>
+
+    <div class="card">
+        <div class="card-head"><h2>Order details</h2></div>
+        <div class="card-body">
+            @foreach (var i in Model.Items)
+            {
+                <div class="kv"><span>@(i.Quantity + " x " + i.Product.Label + (string.IsNullOrEmpty(i.VariantLabel) ? "" : " (" + i.VariantLabel + ")"))</span><span>@Money(i.Subtotal)</span></div>
+            }
+            <div class="kv"><span>Subtotal</span><span>@Money(Model.TotalAmount - Model.DeliveryFee)</span></div>
+            @if (Model.DeliveryFee > 0)
+            {
+                <div class="kv"><span>Delivery fee</span><span>@Money(Model.DeliveryFee)</span></div>
+            }
+            <div class="kv"><span><strong>Total</strong></span><span><strong>@Money(Model.TotalAmount)</strong></span></div>
+            <div class="kv"><span>Name</span><span>@Model.CustomerName</span></div>
+            <div class="kv"><span>Mobile</span><span>@Model.CustomerPhone</span></div>
+            <div class="kv"><span>Address</span><span>@Model.DeliveryAddress</span></div>
+            @if (!string.IsNullOrEmpty(Model.CustomerNotes))
+            {
+                <div class="kv"><span>Notes</span><span>@Model.CustomerNotes</span></div>
+            }
+            <div class="kv"><span>Payment</span><span>@payText</span></div>
+            @if (!string.IsNullOrEmpty(Model.ReceiptPath))
+            {
+                <div class="kv"><span>Receipt</span><span><a href="@Model.ReceiptPath" target="_blank" rel="noopener">Uploaded - view</a></span></div>
+            }
+        </div>
+    </div>
+
+    <a class="btn btn-lg btn-block" href="/Order"><span class="material-symbols-outlined">add_shopping_cart</span> Order again</a>
+</main>
+
+@section Scripts {
+    <script src="~/js/track.js" asp-append-version="true"></script>
+}

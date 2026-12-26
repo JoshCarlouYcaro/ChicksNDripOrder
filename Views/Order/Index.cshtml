@@ -1,0 +1,91 @@
+@{
+    ViewData["Title"] = "Order online";
+}
+<header class="cust-header">
+    <img src="~/images/logo.png" alt="Chicks N' Drip" />
+    <div><div class="t1">Chicks N' Drip</div><div class="t2">Order online for delivery</div></div>
+    <span class="spacer"></span>
+    <a class="btn btn-secondary btn-sm" id="myOrderBtn" href="#" hidden><span class="material-symbols-outlined">receipt_long</span><span class="btn-label">My order</span></a>
+    <a class="btn btn-dark btn-sm" href="/Account/Index"><span class="material-symbols-outlined">badge</span><span class="btn-label">Staff</span></a>
+</header>
+
+<main class="cust-main">
+    <div class="closed-banner" id="closedBanner" hidden><span class="material-symbols-outlined">storefront</span><span>Online ordering is closed right now. Please check back soon.</span></div>
+    <div class="cat-tabs" id="catTabs"></div>
+    <div id="menuBody"><div class="empty">Loading menu...</div></div>
+</main>
+
+<div class="cartbar" id="cartbar" hidden>
+    <button type="button" class="btn btn-lg" id="openCheckout"><span>View order (<span id="barCount">0</span>)</span><span id="barTotal">&#8369;0.00</span></button>
+</div>
+
+<!-- size picker -->
+<div class="modal-backdrop" id="sizeModal" hidden>
+    <div class="modal">
+        <div class="modal-head"><div class="modal-title" id="sizeTitle">Choose size</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <div id="sizeOptions"></div>
+            <div class="gap" style="justify-content:space-between;margin-top:8px">
+                <strong>Quantity</strong>
+                <div class="qty-ctl"><button type="button" id="sizeMinus" aria-label="Less">-</button><span class="q" id="sizeQty">1</span><button type="button" id="sizePlus" aria-label="More">+</button></div>
+            </div>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-lg btn-block" id="sizeAdd">Add</button></div>
+    </div>
+</div>
+
+<!-- checkout sheet -->
+<div class="sheet-backdrop" id="checkoutSheet" hidden>
+    <div class="sheet">
+        <div class="sheet-head">
+            <h2>Your order</h2>
+            <button type="button" class="btn btn-secondary icon-btn" id="closeCheckout" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <div class="sheet-body">
+            <div id="cartLines"></div>
+
+            <h3 style="font-size:16px;margin:18px 0 10px">Delivery details</h3>
+            <div class="field"><label for="fName">Your name</label><input type="text" id="fName" maxlength="60" autocomplete="name" /></div>
+            <div class="field"><label for="fPhone">Mobile number</label><input type="tel" id="fPhone" maxlength="14" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXXX" /></div>
+            <div class="field"><label for="fAddress">Delivery address (block and lot)</label><textarea id="fAddress" maxlength="250" rows="2" autocomplete="street-address"></textarea></div>
+            <div class="field"><label for="fNotes">Notes for the rider (optional)</label><textarea id="fNotes" maxlength="300" rows="2"></textarea></div>
+
+            <h3 style="font-size:16px;margin:18px 0 10px">Payment</h3>
+            <div class="pay-opts" id="payOpts"></div>
+
+            <div id="cashBox">
+                <label>How much will you pay the rider?</label>
+                <div class="quick-btns" id="quickCash">
+                    <button type="button" class="btn btn-secondary" data-cash="100">100</button>
+                    <button type="button" class="btn btn-secondary" data-cash="200">200</button>
+                    <button type="button" class="btn btn-secondary" data-cash="500">500</button>
+                    <button type="button" class="btn btn-secondary" data-cash="1000">1,000</button>
+                    <button type="button" class="btn" data-cash="exact">Exact amount</button>
+                </div>
+                <div class="field"><label for="fCash">Other amount (&#8369;)</label><input type="number" id="fCash" min="0" step="0.01" inputmode="decimal" /></div>
+                <div class="change-line" id="changeLine"></div>
+            </div>
+
+            <div id="onlineBox" hidden>
+                <div class="pay-card" id="payInfo"></div>
+                <div class="field"><label for="fReceipt">Upload your payment receipt (required)</label><input type="file" id="fReceipt" accept="image/png,image/jpeg,image/webp,image/*" /><span class="hint">Screenshot or photo of the GCash or bank receipt. JPG, PNG or WEBP, up to 5 MB.</span></div>
+                <div class="receipt-preview" id="receiptPreview" hidden><img id="receiptImg" alt="Receipt preview" /></div>
+                <div class="field"><label for="fRef">Reference number (optional)</label><input type="text" id="fRef" maxlength="60" /></div>
+            </div>
+
+            <div style="margin-top:14px">
+                <div class="sum-row"><span>Subtotal</span><span id="sumSub">&#8369;0.00</span></div>
+                <div class="sum-row" id="rowFee" hidden><span>Delivery fee</span><span id="sumFee">&#8369;0.00</span></div>
+                <div class="sum-row total"><span>Total</span><span id="sumTotal">&#8369;0.00</span></div>
+            </div>
+            <div class="alert alert-danger" id="placeError" hidden style="margin-top:12px"></div>
+        </div>
+        <div class="sheet-foot">
+            <button type="button" class="btn btn-lg btn-block" id="placeBtn"><span class="material-symbols-outlined">check_circle</span> Place order</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/order.js" asp-append-version="true"></script>
+}

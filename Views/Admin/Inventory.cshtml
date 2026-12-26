@@ -1,0 +1,201 @@
+@model InventoryVm
+@{
+    ViewData["Title"] = "Inventory";
+    string Money(decimal v) { return "\u20B1" + v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture); }
+    string Names(int? id) { return id.HasValue && Model.ProductNames.ContainsKey(id.Value) ? Model.ProductNames[id.Value] : "-"; }
+}
+@section Actions {
+    <button type="button" class="btn" data-modal-open="poolModal" data-title="Add shared stock"><span class="material-symbols-outlined">add</span><span class="btn-label">Add shared stock</span></button>
+}
+
+<div class="kpi-grid cols-3">
+    <div class="kpi"><div class="kpi-label">Products tracked</div><div class="kpi-value">@Model.Tracked</div></div>
+    <div class="kpi"><div class="kpi-label">Low stock</div><div class="kpi-value">@Model.Low</div></div>
+    <div class="kpi"><div class="kpi-label">Out of stock</div><div class="kpi-value">@Model.Out</div></div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Shared stock</h2><span class="section-note">One supply counted in pieces, shared by many products</span></div>
+    @if (Model.Pools.Count == 0)
+    {
+        <div class="empty">No shared stock yet. Example: "Chicken" 100 pcs shared by Regular, Boneless and Poppers.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Name</th><th class="num">In stock</th><th>Unit</th><th class="num">Alert level</th><th>Products using it</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Pools)
+                {
+                    var pl = r.Pool;
+                    <tr>
+                        <td><strong>@pl.Name</strong> @if (pl.IsTest) { <span class="badge badge-test">TEST</span> }</td>
+                        <td class="num price">@pl.Quantity</td>
+                        <td>@pl.Unit</td>
+                        <td class="num">@pl.LowStockThreshold</td>
+                        <td>
+                            @if (r.Products.Count == 0) { <span class="muted">None</span> }
+                            else { @string.Join(", ", r.Products.Select(p => p.Label + " (" + (p.PoolUnits < 1 ? 1 : p.PoolUnits) + " pcs each)")) }
+                        </td>
+                        <td>
+                            @if (pl.Quantity <= 0) { <span class="badge badge-danger">Out</span> }
+                            else if (pl.LowStockThreshold > 0 && pl.Quantity <= pl.LowStockThreshold) { <span class="badge badge-warn">Low</span> }
+                            else { <span class="badge badge-ok">In stock</span> }
+                        </td>
+                        <td class="row-cell-actions">
+                            <div class="row-actions">
+                                <button type="button" class="btn btn-sm" data-modal-open="poolInModal" data-title="Add stock: @pl.Name" data-f-poolid="@pl.StockPoolID">Add stock</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-modal-open="poolModal" data-title="Edit / recount shared stock" data-f-id="@pl.StockPoolID" data-f-name="@pl.Name" data-f-unit="@pl.Unit" data-f-quantity="@pl.Quantity" data-f-lowstockthreshold="@pl.LowStockThreshold" data-f-istest="@(pl.IsTest ? "true" : "false")">Edit / recount</button>
+                                <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="pool" data-id="@pl.StockPoolID" data-name="@pl.Name" data-note="Shared stock can only be removed when no product uses it.">Remove</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Stock levels</h2></div>
+    @if (Model.Products.Count == 0)
+    {
+        <div class="empty">No products yet.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Product</th><th>Stock</th><th class="num">Cost</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var p in Model.Products)
+                {
+                    var left = CatalogService.Left(p);
+                    var avail = CatalogService.AvailablePieces(p);
+                    var thr = CatalogService.LowThreshold(p);
+                    var pooled = p.StockPoolID != null && p.StockPool != null;
+                    <tr>
+                        <td><strong>@p.Label</strong> @if (p.IsTest) { <span class="badge badge-test">TEST</span> }</td>
+                        <td>
+                            @if (pooled) { <span>Shared: @p.StockPool.Name (@left sellable)</span> }
+                            else { <span>@avail</span> }
+                        </td>
+                        <td class="num">@Money(p.CostPrice)</td>
+                        <td>
+                            @if (left < 1) { <span class="badge badge-danger">Out</span> }
+                            else if (thr > 0 && avail <= thr) { <span class="badge badge-warn">Low</span> }
+                            else { <span class="badge badge-ok">In stock</span> }
+                            @if (!p.IsActive) { <span class="badge badge-muted">Hidden</span> }
+                        </td>
+                        <td class="row-cell-actions">
+                            @if (pooled) { <span class="muted small">Add stock to the shared pool</span> }
+                            else { <button type="button" class="btn btn-sm" data-modal-open="stockModal" data-title="Stock in: @p.Label" data-f-productid="@p.ProductID" data-f-unitcost="@p.CostPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)">Stock in</button> }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Recent product movements</h2></div>
+    @if (Model.ProductLogs.Count == 0)
+    {
+        <div class="empty">No movements yet.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Date</th><th>Product</th><th>Action</th><th class="num">Quantity</th><th class="num">Unit cost</th></tr></thead>
+                <tbody>
+                @foreach (var l in Model.ProductLogs)
+                {
+                    <tr>
+                        <td class="nowrap">@l.DateLogged.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@Names(l.ProductID)</td>
+                        <td>@l.ActionType</td>
+                        <td class="num @(l.QuantityChanged < 0 ? "neg-text" : "pos-text")">@((l.QuantityChanged > 0 ? "+" : "") + l.QuantityChanged)</td>
+                        <td class="num">@Money(l.UnitCost)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Recent shared-stock movements</h2></div>
+    @if (Model.PoolLogs.Count == 0)
+    {
+        <div class="empty">No movements yet.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Date</th><th>Shared stock</th><th>Product</th><th>Action</th><th class="num">Pieces</th></tr></thead>
+                <tbody>
+                @foreach (var l in Model.PoolLogs)
+                {
+                    <tr>
+                        <td class="nowrap">@l.DateLogged.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@(l.StockPool != null ? l.StockPool.Name : "-")</td>
+                        <td>@Names(l.ProductID)</td>
+                        <td>@l.ActionType</td>
+                        <td class="num @(l.QuantityChanged < 0 ? "neg-text" : "pos-text")">@((l.QuantityChanged > 0 ? "+" : "") + l.QuantityChanged)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="modal-backdrop" id="stockModal" hidden>
+    <form class="modal" method="post" asp-action="StockIn" asp-controller="Admin">
+        <div class="modal-head"><div class="modal-title">Stock in</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="productId" value="0" />
+            <div class="fields-2">
+                <div class="field"><label>Quantity</label><input type="number" name="quantity" min="1" required /></div>
+                <div class="field"><label>Unit cost (&#8369;)</label><input type="number" name="unitCost" min="0" step="0.01" value="0" required /></div>
+            </div>
+            <label class="check"><input type="checkbox" name="setCost" value="true" /><input type="hidden" name="setCost" value="false" />Also set as cost price</label>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Add stock</button></div>
+    </form>
+</div>
+
+<div class="modal-backdrop" id="poolInModal" hidden>
+    <form class="modal" method="post" asp-action="PoolStockIn" asp-controller="Admin">
+        <div class="modal-head"><div class="modal-title">Add stock</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="poolId" value="0" />
+            <div class="field"><label>Quantity to add (pieces)</label><input type="number" name="quantity" min="1" required /></div>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Add stock</button></div>
+    </form>
+</div>
+
+<div class="modal-backdrop" id="poolModal" hidden>
+    <form class="modal" method="post" asp-action="SavePool" asp-controller="Admin">
+        <div class="modal-head"><div class="modal-title">Add shared stock</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="id" value="0" />
+            <div class="field"><label>Name</label><input type="text" name="name" maxlength="80" required placeholder="e.g. Chicken" /></div>
+            <div class="fields-2">
+                <div class="field"><label>Pieces in stock</label><input type="number" name="quantity" min="0" value="0" required /><span class="hint">When editing, this recounts the stock.</span></div>
+                <div class="field"><label>Unit</label><input type="text" name="unit" maxlength="20" value="pcs" /></div>
+            </div>
+            <div class="field"><label>Low-stock alert level</label><input type="number" name="lowStockThreshold" min="0" value="10" /></div>
+            <label class="check"><input type="checkbox" name="isTest" value="true" /><input type="hidden" name="isTest" value="false" />Test item</label>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Save</button></div>
+    </form>
+</div>

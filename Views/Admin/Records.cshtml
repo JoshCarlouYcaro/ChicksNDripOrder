@@ -1,0 +1,152 @@
+@model RecordsVm
+@{
+    ViewData["Title"] = "Sales records";
+    string Money(decimal v) { return "\u20B1" + v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture); }
+    var key = Model.Range.Key;
+    string Act(string k) { return key == k ? "active" : ""; }
+    string Qs(string range, int page)
+    {
+        var s = "/Admin/Records?range=" + range + "&page=" + page;
+        if (range == "custom") s += "&fromDate=" + ViewBag.FromDate + "&toDate=" + ViewBag.ToDate;
+        if (!string.IsNullOrEmpty(Model.Q)) s += "&q=" + Uri.EscapeDataString(Model.Q);
+        if (!string.IsNullOrEmpty(Model.Source)) s += "&source=" + Model.Source;
+        if (!string.IsNullOrEmpty(Model.Status)) s += "&status=" + Model.Status;
+        return s;
+    }
+    string StatusBadge(string s)
+    {
+        switch (s)
+        {
+            case "Completed": return "badge-ok";
+            case "Pending": return "badge-warn";
+            case "Cancelled": return "badge-danger";
+            default: return "badge-muted";
+        }
+    }
+    string QsChip(string range)
+    {
+        var s = "/Admin/Records?range=" + range;
+        if (!string.IsNullOrEmpty(Model.Q)) s += "&q=" + Uri.EscapeDataString(Model.Q);
+        if (!string.IsNullOrEmpty(Model.Source)) s += "&source=" + Model.Source;
+        if (!string.IsNullOrEmpty(Model.Status)) s += "&status=" + Model.Status;
+        return s;
+    }
+}
+
+<div class="hero-total mb">
+    <div class="kpi-label" style="color:var(--ink)">Overall total sales (all time)</div>
+    <div class="big" style="font-size:30px">@Money(Model.Overall.Sales)</div>
+    <div class="hero-meta">
+        <div><span class="small">Completed orders</span><b>@Model.Overall.Orders</b></div>
+        <div><span class="small">Total collected</span><b>@Money(Model.Overall.Collected)</b></div>
+    </div>
+</div>
+
+<div class="chips">
+    <a class="chip @Act("today")" href="@QsChip("today")">Today</a>
+    <a class="chip @Act("yesterday")" href="@QsChip("yesterday")">Yesterday</a>
+    <a class="chip @Act("week")" href="@QsChip("week")">This week</a>
+    <a class="chip @Act("lastweek")" href="@QsChip("lastweek")">Last week</a>
+    <a class="chip @Act("month")" href="@QsChip("month")">This month</a>
+    <a class="chip @Act("lastmonth")" href="@QsChip("lastmonth")">Last month</a>
+    <a class="chip @Act("year")" href="@QsChip("year")">This year</a>
+    <a class="chip @Act("all")" href="@QsChip("all")">All time</a>
+</div>
+
+<form method="get" action="/Admin/Records" class="filters">
+    <input type="hidden" name="range" value="@key" />
+    @if (key == "custom")
+    {
+        <input type="hidden" name="fromDate" value="@ViewBag.FromDate" />
+        <input type="hidden" name="toDate" value="@ViewBag.ToDate" />
+    }
+    <div class="field" style="flex:1;min-width:200px"><label>Search</label><input type="search" name="q" value="@Model.Q" placeholder="Order number, customer name or phone" /></div>
+    <div class="field">
+        <label>Source</label>
+        <select name="source">
+            <option value="">All</option>
+            <option value="POS" selected="@(Model.Source == "POS")">POS</option>
+            <option value="Online" selected="@(Model.Source == "Online")">Online</option>
+        </select>
+    </div>
+    <div class="field">
+        <label>Status</label>
+        <select name="status">
+            <option value="">All</option>
+            <option value="Completed" selected="@(Model.Status == "Completed")">Completed</option>
+            <option value="Pending" selected="@(Model.Status == "Pending")">Pending</option>
+            <option value="Cancelled" selected="@(Model.Status == "Cancelled")">Cancelled</option>
+            <option value="Voided" selected="@(Model.Status == "Voided")">Voided</option>
+        </select>
+    </div>
+    <button class="btn" type="submit"><span class="material-symbols-outlined">search</span> Filter</button>
+</form>
+
+<div class="kpi-grid cols-5">
+    <div class="kpi"><div class="kpi-label">Orders shown</div><div class="kpi-value">@Model.Sums.Count</div></div>
+    <div class="kpi"><div class="kpi-label">Completed</div><div class="kpi-value">@Model.Sums.Completed</div></div>
+    <div class="kpi"><div class="kpi-label">Sales (food)</div><div class="kpi-value">@Money(Model.Sums.Sales)</div></div>
+    <div class="kpi"><div class="kpi-label">Delivery fees</div><div class="kpi-value">@Money(Model.Sums.Delivery)</div></div>
+    <div class="kpi"><div class="kpi-label">Collected</div><div class="kpi-value">@Money(Model.Sums.Collected)</div></div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>@Model.Range.Label</h2><span class="section-note">Totals above count completed orders only</span></div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty">No orders match these filters.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Items</th><th>Payment</th><th class="num">Total</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var o in Model.Rows)
+                {
+                    <tr>
+                        <td><strong>@o.OrderNumber</strong>@if (o.IsTest) { <text> </text><span class="badge badge-test">TEST</span> }
+                            @if (!string.IsNullOrEmpty(o.CustomerName)) { <div class="small muted">@o.CustomerName @o.CustomerPhone</div> }</td>
+                        <td class="nowrap">@o.OrderDate.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@if (o.Source == "Online") { <span class="badge badge-online">ONLINE</span> } else { <span>POS</span> }</td>
+                        <td style="min-width:200px">@OrderService.ItemsText(o.Items)</td>
+                        <td>
+                            <div class="pay-cell">
+                                <span>@(o.PaymentMethod + (string.IsNullOrEmpty(o.BankName) ? "" : " - " + o.BankName))</span>
+                                @if (!string.IsNullOrEmpty(o.ReceiptPath))
+                                {
+                                    <a class="btn btn-secondary btn-sm" href="@o.ReceiptPath" target="_blank" rel="noopener"><span class="material-symbols-outlined" style="font-size:18px">receipt_long</span> View receipt</a>
+                                }
+                                else if (o.Source == "Online" && o.PaymentMethod != "Cash")
+                                {
+                                    <span class="small muted">No receipt</span>
+                                }
+                            </div>
+                        </td>
+                        <td class="num price">@Money(o.TotalAmount)</td>
+                        <td><span class="badge @StatusBadge(o.Status)">@o.Status</span></td>
+                        <td class="row-cell-actions">
+                            <div class="row-actions">
+                                @if (o.Status == "Completed" || o.Status == "Pending")
+                                {
+                                    <form method="post" asp-action="Void" asp-controller="Admin" onsubmit="return confirm('Void order @o.OrderNumber? The record is kept and its stock is returned.');">
+                                        <input type="hidden" name="id" value="@o.OrderID" />
+                                        <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                                        <button class="btn btn-secondary btn-sm" type="submit">Void</button>
+                                    </form>
+                                }
+                                <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="order" data-id="@o.OrderID" data-name="Order @o.OrderNumber (@Money(o.TotalAmount))" data-note="The order record will be deleted permanently. Stock is returned for completed or pending orders.">Remove</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="pager">
+            @if (Model.Page > 1) { <a class="btn btn-secondary btn-sm" href="@Qs(key, Model.Page - 1)">Previous</a> }
+            <span>Page @Model.Page of @Model.TotalPages</span>
+            @if (Model.Page < Model.TotalPages) { <a class="btn btn-secondary btn-sm" href="@Qs(key, Model.Page + 1)">Next</a> }
+        </div>
+    }
+</div>

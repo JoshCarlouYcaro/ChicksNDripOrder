@@ -1,0 +1,128 @@
+@model DashboardVm
+@{
+    ViewData["Title"] = "Dashboard";
+    string Money(decimal v) { return "\u20B1" + v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture); }
+    string StatusBadge(string s)
+    {
+        switch (s)
+        {
+            case "Completed": return "badge-ok";
+            case "Pending": return "badge-warn";
+            case "Cancelled": return "badge-danger";
+            default: return "badge-muted";
+        }
+    }
+}
+@section Actions {
+    <a class="btn btn-secondary" href="/Admin/Reports"><span class="material-symbols-outlined">insights</span><span class="btn-label">Sales reports</span></a>
+    <a class="btn" href="/Pos"><span class="material-symbols-outlined">point_of_sale</span><span class="btn-label">Open POS</span></a>
+}
+
+@if (Model.TestCount > 0)
+{
+    <div class="alert alert-info"><span class="material-symbols-outlined">science</span><div>Test data exists (@Model.TestCount item(s)) and is included in these numbers. <a href="/Admin/TestData">Manage test data</a></div></div>
+}
+@if (Model.InProgress > 0)
+{
+    <div class="alert alert-info"><span class="material-symbols-outlined">delivery_dining</span><div>@Model.InProgress online order(s) in progress. <a href="/Pos?tab=online">Open the online orders queue</a></div></div>
+}
+
+<div class="section-title">Overall total sales</div>
+<div class="hero-grid">
+    <div class="hero-total">
+        <div class="kpi-label" style="color:var(--ink)">All-time food sales</div>
+        <div class="big">@Money(Model.Overall.Sales)</div>
+        <div class="hero-meta">
+            <div><span class="small">Completed orders</span><b>@Model.Overall.Orders</b></div>
+            <div><span class="small">Delivery fees (separate)</span><b>@Money(Model.Overall.Delivery)</b></div>
+            <div><span class="small">Total collected</span><b>@Money(Model.Overall.Collected)</b></div>
+        </div>
+    </div>
+    <div class="side-stats">
+        <div class="kpi @(Model.Overall.Profit >= 0 ? "profit-pos" : "profit-neg")"><div class="kpi-label">Overall profit</div><div class="kpi-value">@Money(Model.Overall.Profit)</div></div>
+        <div class="kpi"><div class="kpi-label">COGS + expenses</div><div class="kpi-value">@Money(Model.Overall.CogsPlusExpenses)</div></div>
+        <div class="kpi"><div class="kpi-label">Online sales</div><div class="kpi-value">@Money(Model.OnlineOverall)</div></div>
+    </div>
+</div>
+
+<div class="section-title">Today</div>
+<div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label"><span class="material-symbols-outlined">receipt_long</span>Orders</div><div class="kpi-value">@Model.Today.Orders</div></div>
+    <div class="kpi"><div class="kpi-label"><span class="material-symbols-outlined">sell</span>Sales (food only)</div><div class="kpi-value">@Money(Model.Today.Sales)</div></div>
+    <div class="kpi">
+        <div class="kpi-label"><span class="material-symbols-outlined">account_balance_wallet</span>Expenses + COGS</div>
+        <div class="kpi-value">@Money(Model.Today.CogsPlusExpenses)</div>
+        <div class="kpi-sub">COGS @Money(Model.Today.Cogs) / Expenses @Money(Model.Today.Expenses)</div>
+    </div>
+    <div class="kpi @(Model.Today.Profit >= 0 ? "profit-pos" : "profit-neg")"><div class="kpi-label"><span class="material-symbols-outlined">trending_up</span>Net profit</div><div class="kpi-value">@Money(Model.Today.Profit)</div></div>
+</div>
+
+<div class="section-title">Collected today by payment <span class="section-note">Delivery fees are separate from sales and profit</span></div>
+<div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Cash</div><div class="kpi-value">@Money(Model.TodayPay.Cash)</div></div>
+    <div class="kpi"><div class="kpi-label">GCash</div><div class="kpi-value">@Money(Model.TodayPay.GCash)</div></div>
+    <div class="kpi"><div class="kpi-label">Online banks</div><div class="kpi-value">@Money(Model.TodayPay.Banks)</div></div>
+    <div class="kpi"><div class="kpi-label">Delivery fees</div><div class="kpi-value">@Money(Model.TodayPay.Delivery)</div><div class="kpi-sub">Included in the amounts above</div></div>
+</div>
+
+<div class="section-title">Online orders today</div>
+<div class="kpi-grid cols-5">
+    <div class="kpi"><div class="kpi-label">Waiting</div><div class="kpi-value">@Model.TodayOnline.Waiting</div></div>
+    <div class="kpi"><div class="kpi-label">Preparing</div><div class="kpi-value">@Model.TodayOnline.Preparing</div></div>
+    <div class="kpi"><div class="kpi-label">On the way</div><div class="kpi-value">@Model.TodayOnline.OnTheWay</div></div>
+    <div class="kpi"><div class="kpi-label">Delivered</div><div class="kpi-value">@Model.TodayOnline.Delivered</div></div>
+    <div class="kpi"><div class="kpi-label">Cancelled</div><div class="kpi-value">@Model.TodayOnline.Cancelled</div></div>
+</div>
+<div class="kpi mb" style="max-width:340px"><div class="kpi-label">Online sales today</div><div class="kpi-value">@Money(Model.TodayOnline.OnlineSales)</div></div>
+
+<div class="section-title">See other days</div>
+<div class="chips">
+    <a class="chip" href="/Admin/Reports?range=yesterday">Yesterday</a>
+    <a class="chip" href="/Admin/Reports?range=week">This week</a>
+    <a class="chip" href="/Admin/Reports?range=lastweek">Last week</a>
+    <a class="chip" href="/Admin/Reports?range=month">This month</a>
+    <a class="chip" href="/Admin/Reports?range=lastmonth">Last month</a>
+    <a class="chip" href="/Admin/Reports?range=year">This year</a>
+    <a class="chip" href="/Admin/Reports?range=all">All time</a>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Latest transactions</h2><span class="spacer"></span><a class="btn btn-secondary btn-sm" href="/Admin/Records">Sales records</a></div>
+    @if (Model.Latest.Count == 0)
+    {
+        <div class="empty">No transactions yet.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Order</th><th>Time</th><th>Source</th><th>Payment</th><th class="num">Total</th><th>Status</th></tr></thead>
+                <tbody>
+                @foreach (var o in Model.Latest)
+                {
+                    <tr>
+                        <td><strong>@o.OrderNumber</strong> @if (o.IsTest) { <span class="badge badge-test">TEST</span> }</td>
+                        <td>@o.OrderDate.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td>@if (o.Source == "Online") { <span class="badge badge-online">ONLINE</span> } else { <span>POS</span> }</td>
+                        <td>
+                            <div class="pay-cell">
+                                <span>@(o.PaymentMethod + (string.IsNullOrEmpty(o.BankName) ? "" : " - " + o.BankName))</span>
+                                @if (!string.IsNullOrEmpty(o.ReceiptPath))
+                                {
+                                    <a class="btn btn-secondary btn-sm" href="@o.ReceiptPath" target="_blank" rel="noopener"><span class="material-symbols-outlined" style="font-size:18px">receipt_long</span> View receipt</a>
+                                }
+                                else if (o.Source == "Online" && o.PaymentMethod != "Cash")
+                                {
+                                    <span class="small muted">No receipt</span>
+                                }
+                            </div>
+                        </td>
+                        <td class="num price">@Money(o.TotalAmount)</td>
+                        <td><span class="badge @StatusBadge(o.Status)">@o.Status</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -1,0 +1,49 @@
+@{
+    ViewData["Title"] = "Test data";
+}
+
+<div class="kpi-grid cols-5">
+    <div class="kpi"><div class="kpi-label">Test categories</div><div class="kpi-value">@ViewBag.Categories</div></div>
+    <div class="kpi"><div class="kpi-label">Test products</div><div class="kpi-value">@ViewBag.Products</div></div>
+    <div class="kpi"><div class="kpi-label">Test shared stock</div><div class="kpi-value">@ViewBag.Pools</div></div>
+    <div class="kpi"><div class="kpi-label">Test expenses</div><div class="kpi-value">@ViewBag.Expenses</div></div>
+    <div class="kpi"><div class="kpi-label">Test orders</div><div class="kpi-value">@ViewBag.Orders</div></div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Load sample test data</h2></div>
+    <div class="card-body">
+        <p style="margin-top:0">Adds a TEST category, 4 TEST products (three chicken meals that share a 150-piece TEST chicken stock, and rice with its own stock). Use it to practice with the POS and online ordering.</p>
+        <form method="post" asp-action="LoadTestData" asp-controller="Admin">
+            <button type="submit" class="btn"><span class="material-symbols-outlined">science</span> Load sample test data</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Clear test data</h2></div>
+    <div class="card-body">
+        <p style="margin-top:0">Removes only items flagged TEST and orders that contain test products. Stock of real items from those orders is returned. This is saved in the audit log.</p>
+        <form method="post" asp-action="ClearTestData" asp-controller="Admin" autocomplete="off">
+            <div class="fields-2">
+                <div class="field"><label>Type REMOVE to confirm</label><input type="text" name="confirm" id="clearConfirm" autocomplete="off" placeholder="REMOVE" /></div>
+                <div class="field"><label>Reason (optional)</label><input type="text" name="reason" maxlength="500" /></div>
+            </div>
+            <button type="submit" class="btn btn-red" id="clearBtn" disabled><span class="material-symbols-outlined">delete_sweep</span> Clear test data</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head" style="background:var(--red-soft)"><h2>Wipe all data</h2></div>
+    <div class="card-body">
+        <div class="alert alert-danger"><span class="material-symbols-outlined">warning</span><div>This deletes the whole menu, all orders, stock history and expenses. Users, settings and registered devices are kept. This cannot be undone.</div></div>
+        <form method="post" asp-action="WipeAll" asp-controller="Admin" autocomplete="off">
+            <div class="fields-2">
+                <div class="field"><label>Type RESET to confirm</label><input type="text" name="confirm" id="wipeConfirm" autocomplete="off" placeholder="RESET" /></div>
+                <div class="field"><label>Reason (optional)</label><input type="text" name="reason" maxlength="500" /></div>
+            </div>
+            <button type="submit" class="btn btn-red" id="wipeBtn" disabled><span class="material-symbols-outlined">delete_forever</span> Wipe all data</button>
+        </form>
+    </div>
+</div>

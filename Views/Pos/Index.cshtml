@@ -1,0 +1,167 @@
+@{
+    ViewData["Title"] = "Point of sale";
+    var isAdmin = User.IsInRole("Admin");
+}
+<div class="pos-app" id="posApp" data-tab="@ViewBag.Tab">
+    <header class="pos-header">
+        <div class="pos-brand">
+            <img src="~/images/logo.png" alt="Chicks N' Drip" />
+            <div><div class="t1">Chicks N' Drip</div><div class="t2">Point of sale</div></div>
+        </div>
+        <div class="pos-tabs" role="tablist">
+            <button type="button" class="pos-tab active" id="tabManual" data-tab="manual"><span class="material-symbols-outlined">point_of_sale</span>Manual POS</button>
+            <button type="button" class="pos-tab" id="tabOnline" data-tab="online"><span class="material-symbols-outlined">delivery_dining</span>Online orders <span class="count-badge" id="onlineBadge" hidden>0</span></button>
+        </div>
+        <div class="pos-actions">
+            <button type="button" class="btn btn-secondary btn-sm icon-btn" id="bellBtn" aria-label="Alerts" title="Alerts"><span class="material-symbols-outlined" id="bellIcon">notifications</span></button>
+            <button type="button" class="btn btn-secondary btn-sm" id="soldBtn"><span class="material-symbols-outlined">block</span><span class="btn-label">Sold out</span></button>
+            <span class="pos-user">@User.Identity.Name</span>
+            @if (isAdmin)
+            {
+                <a class="btn btn-secondary btn-sm" href="/Admin/Dashboard"><span class="material-symbols-outlined">admin_panel_settings</span><span class="btn-label">Admin</span></a>
+            }
+            <form method="post" asp-controller="Account" asp-action="Logout" style="margin:0">
+                <button type="submit" class="btn btn-dark btn-sm"><span class="material-symbols-outlined">logout</span><span class="btn-label">Sign out</span></button>
+            </form>
+        </div>
+    </header>
+
+    <div class="new-order-banner" id="newOrderBanner" hidden>
+        <span class="material-symbols-outlined">notifications_active</span>
+        <span>New online order</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-dark btn-sm" id="bannerOpen">Open</button>
+    </div>
+
+    <!-- ================= MANUAL POS ================= -->
+    <div class="pos-layout" id="manualView">
+        <section class="menu-pane" id="menuPane">
+            <div class="soldout-banner" id="soldBanner" hidden><span class="material-symbols-outlined">block</span><span>Sold out mode is on. Tap a product to mark it Sold out or Available again.</span></div>
+            <div class="cat-tabs" id="catTabs"></div>
+            <div id="menuBody"></div>
+        </section>
+
+        <aside class="cart-pane" id="cartPane">
+            <div class="cart-head">
+                <h2>Current order</h2>
+                <button type="button" class="btn btn-secondary btn-sm" id="clearCart"><span class="material-symbols-outlined" style="font-size:18px">delete</span><span class="btn-label">Clear</span></button>
+                <button type="button" class="btn btn-secondary btn-sm icon-btn" id="closeCart" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+            </div>
+            <div class="cart-scroll">
+                <div class="seg" id="typeSeg" style="margin-bottom:10px">
+                    <button type="button" class="seg-btn active" data-type="Dine-In">Dine-In</button>
+                    <button type="button" class="seg-btn" data-type="Take-Out">Take-Out</button>
+                </div>
+                <div id="cartLines"></div>
+
+                <div class="field" style="margin-top:12px">
+                    <label for="discountSel">Discount (food only)</label>
+                    <select id="discountSel">
+                        <option value="None">None</option>
+                        <option value="PWD">PWD 20%</option>
+                        <option value="Senior">Senior 20%</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="feeInput">Delivery fee (optional)</label>
+                    <input type="number" id="feeInput" min="0" step="0.01" inputmode="decimal" placeholder="0.00" />
+                </div>
+
+                <div class="sum-row"><span>Subtotal</span><span id="sumSub">&#8369;0.00</span></div>
+                <div class="sum-row" id="rowDisc" hidden><span>Discount</span><span id="sumDisc">-&#8369;0.00</span></div>
+                <div class="sum-row" id="rowFee" hidden><span>Delivery fee</span><span id="sumFee">&#8369;0.00</span></div>
+                <div class="sum-row total"><span>Total</span><span id="sumTotal">&#8369;0.00</span></div>
+
+                <div style="margin-top:12px">
+                    <label>Payment method</label>
+                    <div class="seg" id="paySeg" style="margin-top:5px">
+                        <button type="button" class="seg-btn active" data-pay="Cash">Cash</button>
+                        <button type="button" class="seg-btn" data-pay="GCash">GCash</button>
+                        <button type="button" class="seg-btn" data-pay="Online Bank">Online bank</button>
+                    </div>
+                </div>
+
+                <div id="bankBox" hidden style="margin-top:10px">
+                    <div class="field">
+                        <label for="bankInput">Bank name</label>
+                        <input type="text" id="bankInput" list="bankList" maxlength="60" placeholder="Choose or type the bank" autocomplete="off" />
+                        <datalist id="bankList">
+                            <option value="BDO"></option><option value="BPI"></option><option value="Metrobank"></option><option value="UnionBank"></option>
+                            <option value="Landbank"></option><option value="Security Bank"></option><option value="PNB"></option><option value="RCBC"></option>
+                            <option value="China Bank"></option><option value="EastWest"></option><option value="Maya"></option><option value="GoTyme"></option><option value="SeaBank"></option>
+                        </datalist>
+                    </div>
+                </div>
+
+                <div id="cashBox" style="margin-top:10px">
+                    <div class="field">
+                        <label for="cashInput">Cash received</label>
+                        <input type="number" id="cashInput" min="0" step="0.01" inputmode="decimal" placeholder="0.00" />
+                    </div>
+                    <div class="quick-btns" id="quickCash">
+                        <button type="button" class="btn btn-secondary" data-cash="50">50</button>
+                        <button type="button" class="btn btn-secondary" data-cash="100">100</button>
+                        <button type="button" class="btn btn-secondary" data-cash="200">200</button>
+                        <button type="button" class="btn btn-secondary" data-cash="500">500</button>
+                        <button type="button" class="btn btn-secondary" data-cash="1000">1000</button>
+                        <button type="button" class="btn" data-cash="exact">Exact</button>
+                    </div>
+                    <div class="change-line" id="changeLine"></div>
+                </div>
+                <div class="alert alert-danger" id="cartError" hidden style="margin-top:10px"></div>
+            </div>
+            <div class="cart-foot">
+                <button type="button" class="btn btn-lg btn-block" id="checkoutBtn" disabled><span class="material-symbols-outlined">print</span> Complete Order &amp; Print Receipt</button>
+            </div>
+        </aside>
+    </div>
+
+    <div class="mobile-cartbar" id="mobileCartbar">
+        <button type="button" class="btn" id="openCart"><span>View order (<span id="barCount">0</span>)</span><span id="barTotal">&#8369;0.00</span></button>
+    </div>
+
+    <!-- ================= ONLINE ORDERS ================= -->
+    <div class="oo-wrap" id="onlineView" hidden>
+        <div class="oo-counters">
+            <div class="oo-counter"><span class="small muted">Waiting</span><b id="cWaiting">0</b></div>
+            <div class="oo-counter"><span class="small muted">Preparing</span><b id="cPreparing">0</b></div>
+            <div class="oo-counter"><span class="small muted">On the way</span><b id="cOnTheWay">0</b></div>
+        </div>
+        <div class="chips">
+            <button type="button" class="chip active" id="viewActive">In progress</button>
+            <button type="button" class="chip" id="viewDone">Finished today</button>
+        </div>
+        <div class="oo-grid" id="ooGrid"></div>
+    </div>
+</div>
+
+<!-- size picker -->
+<div class="modal-backdrop" id="sizeModal" hidden>
+    <div class="modal">
+        <div class="modal-head"><div class="modal-title" id="sizeTitle">Choose size</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <div id="sizeOptions"></div>
+            <div class="gap" style="justify-content:space-between;margin-top:8px">
+                <strong>Quantity</strong>
+                <div class="qty-ctl"><button type="button" id="sizeMinus" aria-label="Less">-</button><span class="q" id="sizeQty">1</span><button type="button" id="sizePlus" aria-label="More">+</button></div>
+            </div>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-lg btn-block" id="sizeAdd">Add</button></div>
+    </div>
+</div>
+
+<!-- receipt -->
+<div class="modal-backdrop receipt-modal" id="receiptModal" hidden data-static>
+    <div class="modal">
+        <div class="modal-head"><div class="modal-title">Receipt</div></div>
+        <div class="modal-body"><div class="receipt" id="receiptBody"></div></div>
+        <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" id="printBtn"><span class="material-symbols-outlined">print</span> Print</button>
+            <button type="button" class="btn" id="newOrderBtn"><span class="material-symbols-outlined">add</span> New order</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pos.js" asp-append-version="true"></script>
+}

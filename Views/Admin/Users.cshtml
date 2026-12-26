@@ -1,0 +1,44 @@
+@model List<User>
+@{
+    ViewData["Title"] = "Users";
+    var handled = (Dictionary<int, int>)ViewBag.Handled;
+}
+
+<div class="card">
+    <div class="card-head"><h2>Add account</h2></div>
+    <div class="card-body">
+        <form method="post" asp-action="AddUser" asp-controller="Admin" autocomplete="off">
+            <div class="fields-3">
+                <div class="field"><label>Username</label><input type="text" name="username" minlength="3" maxlength="50" pattern="[A-Za-z0-9._\-]{3,50}" required autocomplete="off" /><span class="hint">Letters, numbers, dot, underscore, dash.</span></div>
+                <div class="field"><label>Password</label><input type="password" name="password" minlength="8" maxlength="100" required autocomplete="new-password" /><span class="hint">At least 8 characters.</span></div>
+                <div class="field">
+                    <label>Role</label>
+                    <select name="role"><option value="Cashier">Cashier</option><option value="Admin">Admin</option></select>
+                </div>
+            </div>
+            <button type="submit" class="btn"><span class="material-symbols-outlined">person_add</span> Create account</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Accounts</h2></div>
+    <div class="table-wrap">
+        <table class="tbl">
+            <thead><tr><th>Username</th><th>Role</th><th class="num">Orders handled</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var u in Model)
+            {
+                <tr>
+                    <td><strong>@u.Username</strong> @if (u.Username == User.Identity.Name) { <span class="badge">You</span> }</td>
+                    <td><span class="badge @(u.Role == "Admin" ? "badge-online" : "")">@u.Role</span></td>
+                    <td class="num">@(handled.ContainsKey(u.UserID) ? handled[u.UserID] : 0)</td>
+                    <td class="row-cell-actions">
+                        <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="user" data-id="@u.UserID" data-name="@u.Username (@u.Role)" data-note="You cannot remove yourself, the last Admin, or a user who has handled orders.">Remove</button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

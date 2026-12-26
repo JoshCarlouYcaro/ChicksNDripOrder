@@ -1,0 +1,57 @@
+@{
+    ViewData["Title"] = "Settings";
+    var online = (bool)ViewBag.Online;
+    var wrongKey = (bool)ViewBag.WrongKey;
+}
+
+<div class="card">
+    <div class="card-head"><h2>Customer ordering link</h2></div>
+    <div class="card-body">
+        <p class="muted" style="margin-top:0">Share this link or turn it into a QR code. Customers order as guests, no account needed.</p>
+        <div class="gap">
+            <input type="text" id="orderLink" value="@ViewBag.OrderLink" readonly style="flex:1;min-width:220px" />
+            <button type="button" class="btn" data-copy="orderLink"><span class="material-symbols-outlined">content_copy</span> Copy link</button>
+            <a class="btn btn-secondary" href="/Order" target="_blank" rel="noopener"><span class="material-symbols-outlined">open_in_new</span> Open</a>
+        </div>
+    </div>
+</div>
+
+<form method="post" asp-action="SaveSettings" asp-controller="Admin">
+    <div class="card">
+        <div class="card-head"><h2>Online ordering</h2></div>
+        <div class="card-body">
+            <label class="check" style="margin-bottom:10px"><input type="checkbox" name="onlineEnabled" value="true" checked="@online" /><input type="hidden" name="onlineEnabled" value="false" />Online ordering is open</label>
+            <div class="fields-2">
+                <div class="field"><label>Delivery fee (&#8369;)</label><input type="number" name="deliveryFee" min="0" max="5000" step="0.01" value="@ViewBag.Fee" required /><span class="hint">Added to every online order. Reported separately from sales and profit.</span></div>
+            </div>
+            <p class="muted" style="margin-top:0">GCash and bank accounts are managed on the <a href="/Admin/Payments">Payments</a> page.</p>
+            <button type="submit" class="btn"><span class="material-symbols-outlined">save</span> Save settings</button>
+        </div>
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-head"><h2>Order alerts</h2></div>
+    <div class="card-body">
+        <p style="margin-top:0"><strong>@ViewBag.Devices</strong> device(s) registered for new-order alerts.</p>
+        <p class="muted">Open the POS on a phone or tablet, go to Online orders and tap the bell button to register that device. iPhone and iPad need iOS 16.4 or newer and the app added to the Home Screen.</p>
+        <form method="post" asp-action="TestPush" asp-controller="Admin">
+            <button type="submit" class="btn btn-secondary"><span class="material-symbols-outlined">notifications_active</span> Send a test alert</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h2>Image storage</h2></div>
+    <div class="card-body">
+        <p style="margin-top:0">Product images are stored on: <strong>@ViewBag.StorageMode</strong></p>
+        @if (wrongKey)
+        {
+            <div class="alert alert-danger" style="margin-bottom:0"><span class="material-symbols-outlined">warning</span><div><span class="badge badge-danger">WRONG KEY</span> SUPABASE_SERVICE_KEY is a publishable/anon key, so uploads will fail. Use the secret key (sb_secret_...) or the legacy service_role key instead.</div></div>
+        }
+        else if ((string)ViewBag.StorageMode == "Local disk")
+        {
+            <p class="muted" style="margin-bottom:0">Local disk is erased when a free Render service restarts. Set SUPABASE_URL and SUPABASE_SERVICE_KEY to keep images permanently.</p>
+        }
+    </div>
+</div>

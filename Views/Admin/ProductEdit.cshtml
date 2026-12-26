@@ -1,0 +1,155 @@
+@model ProductFormVm
+@{
+    var p = Model.P;
+    ViewData["Title"] = Model.IsNew ? "Add product" : "Edit product";
+    var pooled = p.StockPoolID != null;
+    var subData = Model.SubCategories.Select(s => new { c = s.CategoryID, i = s.SubCategoryID, n = s.Name }).ToList();
+}
+@section Actions {
+    <a class="btn btn-secondary" href="/Admin/Products"><span class="material-symbols-outlined">arrow_back</span><span class="btn-label">Back to products</span></a>
+    @if (!Model.IsNew)
+    {
+        <a class="btn btn-secondary" href="/Admin/ProductOptions/@p.ProductID"><span class="material-symbols-outlined">tune</span><span class="btn-label">Own sizes</span></a>
+    }
+}
+
+@if (!string.IsNullOrEmpty(Model.Error))
+{
+    <div class="alert alert-danger"><span class="material-symbols-outlined">error</span><div>@Model.Error</div></div>
+}
+
+<script type="application/json" id="pfSubData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(subData))</script>
+
+<form method="post" asp-action="SaveProduct" asp-controller="Admin" enctype="multipart/form-data" id="productForm">
+    <input type="hidden" name="Id" value="@p.ProductID" />
+
+    <div class="card">
+        <div class="card-head"><h2>Basic details</h2></div>
+        <div class="card-body">
+            <div class="fields-2">
+                <div class="field">
+                    <label for="pfCategory">Category</label>
+                    <select name="CategoryId" id="pfCategory" required>
+                        @if (Model.Categories.Count == 0) { <option value="">(add a category first)</option> }
+                        @foreach (var c in Model.Categories)
+                        {
+                            <option value="@c.CategoryID" selected="@(c.CategoryID == p.CategoryID)">@c.CategoryName</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="pfSub">Sub-category (optional)</label>
+                    <select name="SubCategoryId" id="pfSub" data-current="@p.SubCategoryID"></select>
+                    <span class="hint">Shown as a section header under the category on the POS and online menu.</span>
+                </div>
+            </div>
+            <div class="fields-2">
+                <div class="field"><label>Product name</label><input type="text" name="Name" value="@p.Name" maxlength="100" required placeholder="e.g. Chicken" /></div>
+                <div class="field"><label>Flavor (optional)</label><input type="text" name="Flavor" value="@p.Flavor" maxlength="100" placeholder="e.g. Honey Butter" /><span class="hint">Shown directly on the menu card.</span></div>
+            </div>
+            <div class="fields-2">
+                <div class="field"><label>Selling price (&#8369;)</label><input type="number" name="SellingPrice" value="@p.SellingPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" min="0" step="0.01" required /><span class="hint">Not used when the product has sizes.</span></div>
+                <div class="field"><label>Cost price (&#8369;)</label><input type="number" name="CostPrice" value="@p.CostPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" min="0" step="0.01" required /><span class="hint">Cost per piece when the product has sizes.</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><h2>Stock</h2></div>
+        <div class="card-body">
+            <div class="field">
+                <label>Stock source</label>
+                <div class="switch-row">
+                    <label class="check"><input type="radio" name="StockSource" value="own" checked="@(!pooled)" />Own stock</label>
+                    <label class="check"><input type="radio" name="StockSource" value="pool" checked="@pooled" />Shared stock pool</label>
+                </div>
+            </div>
+            <div id="pfOwn">
+                <div class="fields-2">
+                    @if (Model.IsNew)
+                    {
+                        <div class="field"><label>Initial stock</label><input type="number" name="StockQuantity" value="@p.StockQuantity" min="0" /><span class="hint">Counted in pieces when the product has sizes.</span></div>
+                    }
+                    else
+                    {
+                        <div class="field"><label>Current stock</label><input type="text" value="@p.StockQuantity" readonly /><span class="hint">Use Inventory to add stock.</span></div>
+                    }
+                    <div class="field"><label>Low-stock alert level</label><input type="number" name="LowStockThreshold" value="@p.LowStockThreshold" min="0" /></div>
+                </div>
+            </div>
+            <div id="pfPool" hidden>
+                <div class="fields-2">
+                    <div class="field">
+                        <label>Shared stock</label>
+                        <select name="StockPoolId">
+                            <option value="">(choose)</option>
+                            @foreach (var s in Model.Pools)
+                            {
+                                <option value="@s.StockPoolID" selected="@(p.StockPoolID == s.StockPoolID)">@s.Name (@s.Quantity @s.Unit)</option>
+                            }
+                        </select>
+                        @if (Model.Pools.Count == 0) { <span class="hint">No shared stock yet. Create one in Inventory first.</span> }
+                    </div>
+                </div>
+            </div>
+            <div class="fields-2">
+                <div class="field"><label>Pieces used per 1 sold</label><input type="number" name="PoolUnits" value="@(p.PoolUnits < 1 ? 1 : p.PoolUnits)" min="1" max="1000" /><span class="hint">Used when the product has no sizes and draws from shared stock.</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><h2>Sizes</h2></div>
+        <div class="card-body">
+            <div class="fields-2">
+                <div class="field">
+                    <label>Size list</label>
+                    <select name="OptionGroupId">
+                        <option value="">(no sizes - sold as a single item)</option>
+                        @foreach (var g in Model.Groups)
+                        {
+                            <option value="@g.OptionGroupID" selected="@(p.OptionGroupID == g.OptionGroupID)">@g.Name</option>
+                        }
+                    </select>
+                    <span class="hint">Create lists in Sizes and options.</span>
+                </div>
+                <div class="field">
+                    <label>&nbsp;</label>
+                    <label class="check"><input type="checkbox" name="OverrideOptions" value="true" checked="@p.OverrideOptions" /><input type="hidden" name="OverrideOptions" value="false" />Use this product's own sizes</label>
+                    <span class="hint">Turn on to define sizes just for this product.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><h2>Visibility and image</h2></div>
+        <div class="card-body">
+            <div class="switch-row" style="margin-bottom:12px">
+                <label class="check"><input type="checkbox" name="IsActive" value="true" checked="@p.IsActive" /><input type="hidden" name="IsActive" value="false" />Active (show on POS)</label>
+                <label class="check"><input type="checkbox" name="IsAvailable" value="true" checked="@p.IsAvailable" /><input type="hidden" name="IsAvailable" value="false" />Available</label>
+                <label class="check"><input type="checkbox" name="IsTest" value="true" checked="@p.IsTest" /><input type="hidden" name="IsTest" value="false" />Test item</label>
+            </div>
+            <div class="field">
+                <label for="pfImage">Image (optional)</label>
+                <div class="gap">
+                    <img id="pfPreview" class="thumb" style="width:84px;height:84px" src="@p.ImagePath" alt="" @(string.IsNullOrEmpty(p.ImagePath) ? "hidden" : "") />
+                    <div id="pfNoImage" class="initials-tile" style="width:84px;height:84px" @(string.IsNullOrEmpty(p.ImagePath) ? "" : "hidden")>@CatalogService.Initials(string.IsNullOrWhiteSpace(p.Flavor) ? p.Name : p.Flavor)</div>
+                    <div style="flex:1;min-width:200px">
+                        <input type="file" name="Image" id="pfImage" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+                        <span class="hint">JPG, PNG or WEBP, up to 5 MB.</span>
+                        @if (!string.IsNullOrEmpty(p.ImagePath))
+                        {
+                            <label class="check"><input type="checkbox" name="RemoveImage" value="true" id="pfRemoveImage" />Remove current image</label>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="gap">
+        <button type="submit" class="btn btn-lg"><span class="material-symbols-outlined">save</span> Save product</button>
+        <a class="btn btn-secondary btn-lg" href="/Admin/Products">Cancel</a>
+    </div>
+</form>

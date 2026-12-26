@@ -1,0 +1,69 @@
+@model Product
+@{
+    ViewData["Title"] = "Own sizes: " + Model.Label;
+    string Money(decimal v) { return "\u20B1" + v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture); }
+}
+@section Actions {
+    <a class="btn btn-secondary" href="/Admin/ProductEdit/@Model.ProductID"><span class="material-symbols-outlined">arrow_back</span><span class="btn-label">Back to product</span></a>
+    <button type="button" class="btn" data-modal-open="poModal" data-title="Add size" data-f-productid="@Model.ProductID"><span class="material-symbols-outlined">add</span><span class="btn-label">Add size</span></button>
+}
+
+@if (Model.OverrideOptions)
+{
+    <div class="alert alert-success"><span class="material-symbols-outlined">check_circle</span><div>This product uses its own sizes. The size list assigned to it (if any) is ignored.</div></div>
+}
+else
+{
+    <div class="alert alert-info"><span class="material-symbols-outlined">info</span><div>These sizes are only used when "Use this product's own sizes" is turned on in the product form. <a href="/Admin/ProductEdit/@Model.ProductID">Open the product form</a>.</div></div>
+}
+
+<div class="card">
+    @if (Model.VariantOptions.Count == 0)
+    {
+        <div class="empty">No own sizes yet.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Order</th><th>Size</th><th class="num">Price</th><th class="num">Pieces used</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var o in Model.VariantOptions.OrderBy(x => x.DisplayOrder).ThenBy(x => x.ProductVariantOptionID))
+                {
+                    <tr>
+                        <td>@o.DisplayOrder</td>
+                        <td><strong>@o.Label</strong></td>
+                        <td class="num price">@Money(o.Price)</td>
+                        <td class="num">@o.PoolUnits</td>
+                        <td>@if (o.IsActive) { <span class="badge badge-ok">Active</span> } else { <span class="badge badge-muted">Hidden</span> }</td>
+                        <td class="row-cell-actions">
+                            <div class="row-actions">
+                                <button type="button" class="btn btn-secondary btn-sm" data-modal-open="poModal" data-title="Edit size" data-f-id="@o.ProductVariantOptionID" data-f-productid="@Model.ProductID" data-f-label="@o.Label" data-f-price="@o.Price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" data-f-poolunits="@o.PoolUnits" data-f-displayorder="@o.DisplayOrder" data-f-isactive="@(o.IsActive ? "true" : "false")">Edit</button>
+                                <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="productoption" data-id="@o.ProductVariantOptionID" data-name="@Model.Label: @o.Label" data-note="This size will no longer be offered for this product.">Remove</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="modal-backdrop" id="poModal" hidden>
+    <form class="modal" method="post" asp-action="SaveProductOption" asp-controller="Admin">
+        <div class="modal-head"><div class="modal-title">Add size</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="id" value="0" />
+            <input type="hidden" name="productId" value="@Model.ProductID" />
+            <div class="field"><label>Size label</label><input type="text" name="label" maxlength="60" required placeholder="e.g. Box of 4" /></div>
+            <div class="fields-2">
+                <div class="field"><label>Price (&#8369;)</label><input type="number" name="price" min="0" step="0.01" required /></div>
+                <div class="field"><label>Pieces used</label><input type="number" name="poolUnits" value="1" min="1" max="1000" required /></div>
+            </div>
+            <div class="field"><label>Display order</label><input type="number" name="displayOrder" value="0" /></div>
+            <label class="check"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" />Active</label>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Save size</button></div>
+    </form>
+</div>

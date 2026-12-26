@@ -1,0 +1,29 @@
+<div class="modal-backdrop" id="removeModal" hidden>
+    <form class="modal" method="post" asp-controller="Admin" asp-action="Remove" autocomplete="off">
+        <div class="modal-head">
+            <span class="material-symbols-outlined" style="color:var(--red-d)">delete_forever</span>
+            <div class="modal-title">Remove this item?</div>
+            <button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" name="kind" id="rmKind" />
+            <input type="hidden" name="id" id="rmId" />
+            <input type="hidden" name="returnUrl" id="rmReturn" />
+            <p style="margin:0 0 6px"><strong id="rmName"></strong></p>
+            <p class="muted" id="rmNote" style="margin:0 0 14px"></p>
+            <div class="field">
+                <label for="rmReason">Reason (optional)</label>
+                <input type="text" name="reason" id="rmReason" maxlength="500" placeholder="Why are you removing this?" />
+            </div>
+            <div class="field">
+                <label for="rmConfirm">Type REMOVE to confirm</label>
+                <input type="text" name="confirm" id="rmConfirm" autocapitalize="characters" autocomplete="off" placeholder="REMOVE" />
+                <span class="hint">Every removal is saved in the audit log.</span>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+            <button type="submit" class="btn btn-red" id="rmSubmit" disabled><span class="material-symbols-outlined">delete</span> Confirm Delete</button>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,99 @@
+@model AuditVm
+@{
+    ViewData["Title"] = "Audit logs";
+    string Qs(int page)
+    {
+        var s = "/Admin/AuditLogs?page=" + page;
+        if (!string.IsNullOrEmpty(Model.Q)) s += "&q=" + Uri.EscapeDataString(Model.Q);
+        if (!string.IsNullOrEmpty(Model.Table)) s += "&table=" + Uri.EscapeDataString(Model.Table);
+        if (!string.IsNullOrEmpty(Model.User)) s += "&user=" + Uri.EscapeDataString(Model.User);
+        if (!string.IsNullOrEmpty(Model.From)) s += "&fromDate=" + Model.From;
+        if (!string.IsNullOrEmpty(Model.To)) s += "&toDate=" + Model.To;
+        return s;
+    }
+    string Summary(string json)
+    {
+        try
+        {
+            using (var doc = System.Text.Json.JsonDocument.Parse(json))
+            {
+                System.Text.Json.JsonElement el;
+                if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && doc.RootElement.TryGetProperty("summary", out el))
+                    return el.GetString();
+            }
+        }
+        catch (Exception) { }
+        return "";
+    }
+    string Pretty(string json)
+    {
+        try
+        {
+            using (var doc = System.Text.Json.JsonDocument.Parse(json))
+            {
+                return System.Text.Json.JsonSerializer.Serialize(doc.RootElement, new System.Text.Json.JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                });
+            }
+        }
+        catch (Exception) { return json; }
+    }
+}
+
+<form method="get" action="/Admin/AuditLogs" class="filters">
+    <div class="field" style="flex:1;min-width:180px"><label>Search</label><input type="search" name="q" value="@Model.Q" placeholder="Record, details, reason" /></div>
+    <div class="field">
+        <label>Table</label>
+        <select name="table">
+            <option value="">All</option>
+            @foreach (var t in Model.Tables) { <option value="@t" selected="@(Model.Table == t)">@t</option> }
+        </select>
+    </div>
+    <div class="field"><label>User</label><input type="text" name="user" value="@Model.User" placeholder="username" /></div>
+    <div class="field"><label>From</label><input type="date" name="fromDate" value="@Model.From" /></div>
+    <div class="field"><label>To</label><input type="date" name="toDate" value="@Model.To" /></div>
+    <button class="btn" type="submit"><span class="material-symbols-outlined">search</span> Filter</button>
+</form>
+
+<div class="card">
+    <div class="card-head"><h2>Audit logs</h2><span class="spacer"></span><span class="section-note">@Model.Total record(s)</span></div>
+    @if (Model.Rows.Count == 0)
+    {
+        <div class="empty">No audit records found.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Timestamp</th><th>User</th><th>Table</th><th>Record ID</th><th>Action</th><th>Deleted details</th></tr></thead>
+                <tbody>
+                @foreach (var a in Model.Rows)
+                {
+                    <tr>
+                        <td class="nowrap">@a.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@a.PerformedBy</td>
+                        <td>@a.TableName</td>
+                        <td>@a.RecordID</td>
+                        <td><span class="badge @(a.Action == "DELETE" ? "badge-danger" : "badge-warn")">@a.Action</span></td>
+                        <td style="min-width:240px;text-align:left">
+                            <details>
+                                <summary>@(string.IsNullOrEmpty(Summary(a.OldValues)) ? "View details" : Summary(a.OldValues))</summary>
+                                <pre class="details-json">@Pretty(a.OldValues)</pre>
+                                @if (!string.IsNullOrEmpty(a.Reason)) { <div class="small" style="margin-top:6px"><strong>Reason:</strong> @a.Reason</div> }
+                            </details>
+                            @if (!string.IsNullOrEmpty(a.Reason)) { <div class="small muted">Reason: @a.Reason</div> }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="pager">
+            @if (Model.Page > 1) { <a class="btn btn-secondary btn-sm" href="@Qs(Model.Page - 1)">Previous</a> }
+            <span>Page @Model.Page of @Model.TotalPages</span>
+            @if (Model.Page < Model.TotalPages) { <a class="btn btn-secondary btn-sm" href="@Qs(Model.Page + 1)">Next</a> }
+        </div>
+    }
+</div>

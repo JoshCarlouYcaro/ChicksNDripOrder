@@ -1,0 +1,153 @@
+@model List<OptionGroup>
+@{
+    ViewData["Title"] = "Sizes and options";
+    var groupUse = (Dictionary<int, int>)ViewBag.GroupUse;
+    var cats = (List<Category>)ViewBag.Categories;
+    var subUse = (Dictionary<int, int>)ViewBag.SubUse;
+    string Money(decimal v) { return "\u20B1" + v.ToString("N2", System.Globalization.CultureInfo.InvariantCulture); }
+}
+@section Actions {
+    <button type="button" class="btn" data-modal-open="groupModal" data-title="Add size list"><span class="material-symbols-outlined">add</span><span class="btn-label">Add size list</span></button>
+}
+
+<div class="alert alert-info"><span class="material-symbols-outlined">info</span><div>A size list (for example "Chicken pieces") holds sizes such as 1 pc, 2 pcs and Box of 4. Assign a list to products. When a customer or cashier taps a flavor, the sizes appear as choices. Everything here is typed in by you.</div></div>
+
+@if (Model.Count == 0)
+{
+    <div class="card"><div class="empty">No size lists yet. Add one, for example "Chicken pieces".</div></div>
+}
+@foreach (var g in Model)
+{
+    var uses = groupUse.ContainsKey(g.OptionGroupID) ? groupUse[g.OptionGroupID] : 0;
+    <div class="card">
+        <div class="card-head">
+            <h2>@g.Name</h2>
+            @if (!g.IsActive) { <span class="badge badge-muted">Hidden</span> }
+            <span class="badge">@uses product(s)</span>
+            <span class="spacer"></span>
+            <button type="button" class="btn btn-secondary btn-sm" data-modal-open="itemModal" data-title="Add size" data-f-groupid="@g.OptionGroupID"><span class="material-symbols-outlined" style="font-size:18px">add</span> Add size</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-modal-open="groupModal" data-title="Edit size list" data-f-id="@g.OptionGroupID" data-f-name="@g.Name" data-f-isactive="@(g.IsActive ? "true" : "false")">Edit</button>
+            <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="optiongroup" data-id="@g.OptionGroupID" data-name="@g.Name" data-note="A size list can only be removed when no product uses it. Its sizes are removed with it.">Remove</button>
+        </div>
+        @if (g.Items.Count == 0)
+        {
+            <div class="empty">No sizes yet.</div>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="tbl">
+                    <thead><tr><th>Order</th><th>Size</th><th class="num">Price</th><th class="num">Pieces used</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var i in g.Items.OrderBy(x => x.DisplayOrder).ThenBy(x => x.OptionGroupItemID))
+                    {
+                        <tr>
+                            <td>@i.DisplayOrder</td>
+                            <td><strong>@i.Label</strong></td>
+                            <td class="num price">@Money(i.Price)</td>
+                            <td class="num">@i.PoolUnits</td>
+                            <td>@if (i.IsActive) { <span class="badge badge-ok">Active</span> } else { <span class="badge badge-muted">Hidden</span> }</td>
+                            <td class="row-cell-actions">
+                                <div class="row-actions">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-modal-open="itemModal" data-title="Edit size" data-f-id="@i.OptionGroupItemID" data-f-groupid="@g.OptionGroupID" data-f-label="@i.Label" data-f-price="@i.Price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" data-f-poolunits="@i.PoolUnits" data-f-displayorder="@i.DisplayOrder" data-f-isactive="@(i.IsActive ? "true" : "false")">Edit</button>
+                                    <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="optionitem" data-id="@i.OptionGroupItemID" data-name="@g.Name: @i.Label" data-note="This size will no longer be offered.">Remove</button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+<div class="section-title">Sub-categories <span class="section-note">Section headers under a category on the POS and online menu</span></div>
+<div class="card">
+    <div class="card-head"><h2>Sub-categories by category</h2><span class="spacer"></span><button type="button" class="btn btn-sm" data-modal-open="subModal" data-title="Add sub-category"><span class="material-symbols-outlined" style="font-size:18px">add</span> Add sub-category</button></div>
+    @{ var anySub = cats.Any(c => c.SubCategories.Count > 0); }
+    @if (!anySub)
+    {
+        <div class="empty">No sub-categories yet. Examples: "Premium Chicks Solo", "Premium Chicks Box", "Pieces", "Box".</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="tbl">
+                <thead><tr><th>Category</th><th>Sub-category</th><th>Order</th><th>Products</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var c in cats)
+                {
+                    foreach (var s in c.SubCategories.OrderBy(x => x.DisplayOrder).ThenBy(x => x.Name))
+                    {
+                        var n = subUse.ContainsKey(s.SubCategoryID) ? subUse[s.SubCategoryID] : 0;
+                        <tr>
+                            <td>@c.CategoryName</td>
+                            <td><strong>@s.Name</strong></td>
+                            <td>@s.DisplayOrder</td>
+                            <td>@n</td>
+                            <td>@if (s.IsActive) { <span class="badge badge-ok">Active</span> } else { <span class="badge badge-muted">Hidden</span> }</td>
+                            <td class="row-cell-actions">
+                                <div class="row-actions">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-modal-open="subModal" data-title="Edit sub-category" data-f-id="@s.SubCategoryID" data-f-categoryid="@c.CategoryID" data-f-name="@s.Name" data-f-displayorder="@s.DisplayOrder" data-f-isactive="@(s.IsActive ? "true" : "false")">Edit</button>
+                                    <button type="button" class="btn btn-ghost-danger btn-sm" data-remove data-kind="subcategory" data-id="@s.SubCategoryID" data-name="@c.CategoryName: @s.Name" data-note="Products in this sub-category lose the label.">Remove</button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="modal-backdrop" id="groupModal" hidden>
+    <form class="modal" method="post" asp-action="SaveOptionGroup" asp-controller="Admin">
+        <div class="modal-head"><div class="modal-title">Add size list</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="id" value="0" />
+            <div class="field"><label>List name</label><input type="text" name="name" maxlength="80" required placeholder="e.g. Chicken pieces" /></div>
+            <label class="check"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" />Active</label>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Save</button></div>
+    </form>
+</div>
+
+<div class="modal-backdrop" id="itemModal" hidden>
+    <form class="modal" method="post" asp-action="SaveOptionItem" asp-controller="Admin">
+        <div class="modal-head"><div class="modal-title">Add size</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="id" value="0" />
+            <input type="hidden" name="groupId" value="0" />
+            <div class="field"><label>Size label</label><input type="text" name="label" maxlength="60" required placeholder="e.g. 2 pcs" /></div>
+            <div class="fields-2">
+                <div class="field"><label>Price (&#8369;)</label><input type="number" name="price" min="0" step="0.01" required /></div>
+                <div class="field"><label>Pieces used</label><input type="number" name="poolUnits" value="1" min="1" max="1000" required /><span class="hint">Pieces taken from stock per sale.</span></div>
+            </div>
+            <div class="field"><label>Display order</label><input type="number" name="displayOrder" value="0" /></div>
+            <label class="check"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" />Active</label>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Save size</button></div>
+    </form>
+</div>
+
+<div class="modal-backdrop" id="subModal" hidden>
+    <form class="modal" method="post" asp-action="SaveSubCategory" asp-controller="Admin">
+        <div class="modal-head"><div class="modal-title">Add sub-category</div><button type="button" class="btn btn-secondary modal-close" data-modal-close aria-label="Close"><span class="material-symbols-outlined">close</span></button></div>
+        <div class="modal-body">
+            <input type="hidden" name="id" value="0" />
+            <input type="hidden" name="returnUrl" value="/Admin/Variants" />
+            <div class="field">
+                <label>Category</label>
+                <select name="categoryId" required>
+                    @foreach (var c in cats) { <option value="@c.CategoryID">@c.CategoryName</option> }
+                </select>
+            </div>
+            <div class="field"><label>Name</label><input type="text" name="name" maxlength="80" required placeholder="e.g. Premium Chicks Box" /></div>
+            <div class="field"><label>Display order</label><input type="number" name="displayOrder" value="0" min="0" max="9999" /></div>
+            <label class="check"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" />Active</label>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn">Save</button></div>
+    </form>
+</div>
