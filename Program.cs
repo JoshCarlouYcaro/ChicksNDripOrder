@@ -161,12 +161,6 @@ builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddSingleton<PushService>();
-builder.Services.AddSingleton(sp =>
-{
-    var webRoot = builder.Environment.WebRootPath ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
-    var paymentsDir = Path.GetFullPath(Path.Combine(webRoot, "uploads", "payments"), builder.Environment.ContentRootPath);
-    return new PaymentFiles(paymentsDir);
-});
 builder.Services.AddSingleton<IImageStore>(sp =>
 {
     var local = new LocalImageStore(uploadDir);
@@ -179,6 +173,12 @@ builder.Services.AddSingleton<IImageStore>(sp =>
         return (IImageStore)new SupabaseImageStore(sbUrl.Trim(), sbKey.Trim(), bucket, local, log);
     }
     return (IImageStore)local;
+});
+builder.Services.AddSingleton(sp =>
+{
+    var webRoot = builder.Environment.WebRootPath ?? Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+    var paymentsDir = Path.GetFullPath(Path.Combine(webRoot, "uploads", "payments"), builder.Environment.ContentRootPath);
+    return new PaymentFiles(paymentsDir, sp.GetRequiredService<IImageStore>());
 });
 
 var supabaseUrl = builder.Configuration["Supabase:Url"]
